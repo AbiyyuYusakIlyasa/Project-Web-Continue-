@@ -1,29 +1,36 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { Pengeluaran } from './entities/pengeluaran.entity';
+import { PrismaService } from '../prisma/prisma.service';
 import { CreatePengeluaranDto } from './dto/create-pengeluaran.dto';
 import { UpdatePengeluaranDto } from './dto/update-pengeluaran.dto';
 
 @Injectable()
 export class PengeluaranService {
-  private pengeluaran: Pengeluaran[] = [];
-  private nextId = 1;
+  constructor(private readonly prisma: PrismaService) {}
 
-  create(data: CreatePengeluaranDto): Pengeluaran {
-    const dataBaru: Pengeluaran = {
-      ...data,
-      id: this.nextId++,
-    };
-
-    this.pengeluaran.push(dataBaru);
-    return dataBaru;
+  async create(data: CreatePengeluaranDto) {
+    return this.prisma.pengeluaran.create({
+      data: {
+        nama: data.nama,
+        kategori: data.kategori,
+        tanggal: new Date(data.tanggal),
+        jumlah: data.jumlah,
+        keterangan: data.keterangan,
+      },
+    });
   }
 
-  findAll(): Pengeluaran[] {
-    return this.pengeluaran;
+  async findAll() {
+    return this.prisma.pengeluaran.findMany({
+      orderBy: {
+        id: 'desc',
+      },
+    });
   }
 
-  findOne(id: number): Pengeluaran {
-    const data = this.pengeluaran.find((item) => item.id === id);
+  async findOne(id: number) {
+    const data = await this.prisma.pengeluaran.findUnique({
+      where: { id },
+    });
 
     if (!data) {
       throw new NotFoundException(
@@ -34,24 +41,25 @@ export class PengeluaranService {
     return data;
   }
 
-  update(id: number, data: UpdatePengeluaranDto): Pengeluaran {
-    const dataLama = this.findOne(id);
-    Object.assign(dataLama, data);
-    return dataLama;
+  async update(id: number, data: UpdatePengeluaranDto) {
+    await this.findOne(id);
+
+    return this.prisma.pengeluaran.update({
+      where: { id },
+      data: {
+        ...data,
+        ...(data.tanggal !== undefined
+          ? { tanggal: new Date(data.tanggal) }
+          : {}),
+      },
+    });
   }
 
-  remove(id: number): Pengeluaran {
-    const index = this.pengeluaran.findIndex((item) => item.id === id);
+  async remove(id: number) {
+    await this.findOne(id);
 
-    if (index === -1) {
-      throw new NotFoundException(
-        `Pengeluaran dengan ID ${id} tidak ditemukan`,
-      );
-    }
-
-    const dataDihapus = this.pengeluaran[index];
-    this.pengeluaran.splice(index, 1);
-
-    return dataDihapus;
+    return this.prisma.pengeluaran.delete({
+      where: { id },
+    });
   }
 }

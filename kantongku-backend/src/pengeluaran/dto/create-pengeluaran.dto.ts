@@ -2,7 +2,7 @@ import {
   IsString,
   IsIn,
   IsDateString,
-  IsNumber,
+  IsInt,
   Min,
   MinLength,
   IsOptional,
@@ -20,7 +20,7 @@ export class CreatePengeluaranDto {
   @IsDateString()
   tanggal: string;
 
-  @IsNumber()
+  @IsInt()
   @Min(1)
   jumlah: number;
 
