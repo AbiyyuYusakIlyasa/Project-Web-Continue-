@@ -5,21 +5,86 @@ import FormPengeluaran from "./components/FormPengeluaran";
 import FormEditPengeluaran from "./components/FormEditPengeluaran";
 import DaftarPengeluaran from "./components/DaftarPengeluaran";
 import TipsHemat from "./components/TipsHemat";
+import Login from "./pages/auth/login";
+import Register from "./pages/auth/register";
 
-const API_URL = "http://localhost:3000/pengeluaran";
+const API_URL = "http://localhost:3000";
+const PENGELUARAN_URL = `${API_URL}/pengeluaran`;
 
 function App() {
+  const [token, setToken] = useState(
+    () => localStorage.getItem("accessToken") || "",
+  );
+  const [halaman, setHalaman] = useState("login");
   const [pengeluaran, setPengeluaran] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [dataEdit, setDataEdit] = useState(null);
 
+  function headerToken(json = false) {
+    return {
+      ...(json ? { "Content-Type": "application/json" } : {}),
+      Authorization: `Bearer ${token}`,
+    };
+  }
+
+  async function login(email, password) {
+    const response = await fetch(`${API_URL}/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password }),
+    });
+
+    const hasil = await response.json();
+
+    if (!response.ok) {
+      throw new Error(hasil.message || "Login gagal.");
+    }
+
+    localStorage.setItem("accessToken", hasil.accessToken);
+    setToken(hasil.accessToken);
+    setError("");
+  }
+
+  async function register(nama, email, password) {
+    const response = await fetch(`${API_URL}/auth/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ nama, email, password }),
+    });
+
+    const hasil = await response.json();
+
+    if (!response.ok) {
+      throw new Error(hasil.message || "Registrasi gagal.");
+    }
+  }
+
+  function logout() {
+    localStorage.removeItem("accessToken");
+    setToken("");
+    setPengeluaran([]);
+    setDataEdit(null);
+    setError("");
+    setHalaman("login");
+  }
+
   async function muatData() {
+    if (!token) return;
+
     try {
       setError("");
-      const response = await fetch(API_URL);
+      setLoading(true);
+
+      const response = await fetch(PENGELUARAN_URL, {
+        headers: headerToken(),
+      });
 
       if (!response.ok) {
+        if (response.status === 401) {
+          logout();
+          throw new Error("Sesi berakhir. Silakan login kembali.");
+        }
         throw new Error("Gagal mengambil data pengeluaran.");
       }
 
@@ -33,13 +98,18 @@ function App() {
   }
 
   useEffect(() => {
-    muatData();
-  }, []);
+    if (token) {
+      muatData();
+    } else {
+      setPengeluaran([]);
+      setLoading(false);
+    }
+  }, [token]);
 
   async function tambahData(dataBaru) {
-    const response = await fetch(API_URL, {
+    const response = await fetch(PENGELUARAN_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: headerToken(true),
       body: JSON.stringify(dataBaru),
     });
 
@@ -53,8 +123,9 @@ function App() {
 
   async function hapusData(id) {
     try {
-      const response = await fetch(`${API_URL}/${id}`, {
+      const response = await fetch(`${PENGELUARAN_URL}/${id}`, {
         method: "DELETE",
+        headers: headerToken(),
       });
 
       if (!response.ok) {
@@ -74,9 +145,9 @@ function App() {
   }
 
   async function ubahData(id, dataBaru) {
-    const response = await fetch(`${API_URL}/${id}`, {
+    const response = await fetch(`${PENGELUARAN_URL}/${id}`, {
       method: "PATCH",
-      headers: { "Content-Type": "application/json" },
+      headers: headerToken(true),
       body: JSON.stringify(dataBaru),
     });
 
@@ -93,9 +164,22 @@ function App() {
     setDataEdit(null);
   }
 
+  if (!token) {
+    return (
+      <>
+        <Header />
+        {halaman === "login" ? (
+          <Login onLogin={login} keRegister={() => setHalaman("register")} />
+        ) : (
+          <Register onRegister={register} keLogin={() => setHalaman("login")} />
+        )}
+      </>
+    );
+  }
+
   return (
     <>
-      <Header />
+      <Header onLogout={logout} />
 
       <main className="container py-4">
         <h3>Dashboard Pengeluaran</h3>

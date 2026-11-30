@@ -7,6 +7,15 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+model User {
+  id          Int           @id @default(autoincrement())
+  nama        String
+  email       String        @unique
+  password    String
+  createdAt   DateTime      @default(now())
+  pengeluaran Pengeluaran[]
+}
+
 model Pengeluaran {
   id         Int      @id @default(autoincrement())
   nama       String
@@ -14,4 +23,7 @@ model Pengeluaran {
   tanggal    DateTime
   jumlah     Int
   keterangan String?
+
+  userId Int?
+  user   User? @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
